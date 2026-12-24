@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#11130f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SHUGYŌ 100">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>SHUGYŌ 100</title>
+<style>
+:root{color-scheme:dark;--bg:#11130f;--panel:#1b1f19;--muted:#9da394;--ink:#f3f1e8;--accent:#d6f36a;--line:#343a2e}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -15%,#303a22 0%,var(--bg) 55%);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh;padding:env(safe-area-inset-top) 20px env(safe-area-inset-bottom)}
+main{max-width:520px;margin:0 auto;padding:30px 0 40px}.eyebrow{letter-spacing:.24em;font-size:11px;color:var(--accent);font-weight:700}.brand{font-size:38px;letter-spacing:.08em;font-weight:800;margin:8px 0 2px}.sub{color:var(--muted);font-size:13px;letter-spacing:.12em}
+.hero{margin:30px 0 18px;padding:25px 22px;background:linear-gradient(145deg,#242b1c,#191d17);border:1px solid var(--line);border-radius:22px}
+.kicker{color:var(--muted);font-size:11px;letter-spacing:.18em;text-transform:uppercase}.count{font-size:78px;line-height:1;font-weight:800;letter-spacing:-.06em;margin:10px 0 4px}.count small{font-size:20px;color:var(--muted);letter-spacing:0}.progress{height:6px;background:#3b4232;border-radius:20px;overflow:hidden;margin:18px 0 9px}.bar{height:100%;width:0;background:var(--accent);transition:width .3s}.progress-label{display:flex;justify-content:space-between;color:var(--muted);font-size:12px}
+.action{width:100%;border:0;border-radius:14px;padding:18px;background:var(--accent);color:#171b10;font-size:16px;font-weight:800;letter-spacing:.03em;margin:8px 0 12px}.action:disabled{opacity:.4}.note{text-align:center;color:var(--muted);font-size:12px;line-height:1.5}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}.stat,.history{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}.stat strong{display:block;font-size:25px;margin-top:6px}.stat span,.section-title{font-size:11px;color:var(--muted);letter-spacing:.12em;text-transform:uppercase}
+.history{margin-top:12px}.section-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.days{display:grid;grid-template-columns:repeat(10,1fr);gap:5px}.day{aspect-ratio:1;border-radius:5px;background:#30362b;border:1px solid #414938}.day.done{background:var(--accent);border-color:var(--accent)}.day.current{outline:2px solid #f3f1e8;outline-offset:2px}
+.log{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid var(--line);font-size:13px}.log time{color:var(--muted)}.empty{color:var(--muted);font-size:13px;padding:8px 0}.footer{margin-top:24px;text-align:center;color:#737b69;font-size:11px;letter-spacing:.1em}
+.toast{position:fixed;left:20px;right:20px;bottom:calc(20px + env(safe-area-inset-bottom));max-width:480px;margin:auto;background:var(--accent);color:#171b10;padding:14px 18px;border-radius:14px;font-weight:700;text-align:center;display:none}
+</style>
+</head>
+<body><main>
+<div class="eyebrow">A DAILY DISCIPLINE</div><div class="brand">SHUGYŌ 100</div><div class="sub">10 PRESS-UPS · 100 CONSECUTIVE DAYS</div>
+<section class="hero">
+<div class="kicker">Your current streak</div>
+<div class="count"><span id="streak">0</span><small> / 100 days</small></div>
+<div class="progress"><div class="bar" id="bar"></div></div>
+<div class="progress-label"><span id="status">Start today.</span><span id="percent">0%</span></div>
+</section>
+<button class="action" id="logBtn">I'VE DONE MY 10 PRESS-UPS</button>
+<div class="note" id="todayNote">One check-in per calendar day. Your check-in is date and time stamped.</div>
+<div class="grid">
+<div class="stat"><span>Best streak</span><strong id="best">0 days</strong></div>
+<div class="stat"><span>Total check-ins</span><strong id="total">0</strong></div>
+</div>
+<section class="history">
+<div class="section-head"><span class="section-title">100-day journey</span><span class="section-title" id="journey">0 / 100</span></div>
+<div class="days" id="days"></div>
+</section>
+<section class="history">
+<div class="section-head"><span class="section-title">Recent history</span><span class="section-title">LATEST FIRST</span></div>
+<div id="logs"></div>
+</section>
+<div class="footer">DISCIPLINE IS BUILT ONE DAY AT A TIME</div>
+</main><div class="toast" id="toast"></div>
+<script>
+const KEY='shugyo100.v1';
+const $=id=>document.getElementById(id);
+const dayKey=d=>{const x=new Date(d);return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`};
+const today=()=>dayKey(new Date());
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||{logs:[]}}catch{return {logs:[]}}}
+let data=load();
+function save(){localStorage.setItem(KEY,JSON.stringify(data))}
+function streakFor(logs){const set=new Set(logs.map(x=>x.day));let n=0,d=new Date();if(!set.has(dayKey(d)))d.setDate(d.getDate()-1);while(set.has(dayKey(d))){n++;d.setDate(d.getDate()-1)}return n}
+function bestStreak(logs){const set=new Set(logs.map(x=>x.day));let best=0,run=0,prev=null;[...set].sort().forEach(k=>{const d=new Date(k+'T12:00:00');if(prev){const diff=(d-prev)/86400000;run=diff===1?run+1:1}else run=1;best=Math.max(best,run);prev=d});return best}
+function render(){
+ const s=streakFor(data.logs),done=data.logs.some(x=>x.day===today()),complete=s>=100;
+ $('streak').textContent=s;$('bar').style.width=Math.min(s,100)+'%';$('percent').textContent=Math.min(s,100)+'%';$('journey').textContent=Math.min(s,100)+' / 100';
+ $('status').textContent=complete?'100 days. You did it.':done?'Today is complete. See you tomorrow.':s===0?'Start today.':'Keep the chain alive.';
+ $('logBtn').disabled=done||complete;$('logBtn').textContent=complete?'100 DAYS COMPLETE':done?'TODAY COMPLETE ✓':"I'VE DONE MY 10 PRESS-UPS";
+ $('todayNote').textContent=done?'Logged '+new Date(data.logs.find(x=>x.day===today()).at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+'. Come back tomorrow.':'One check-in per calendar day. Your check-in is date and time stamped.';
+ $('best').textContent=bestStreak(data.logs)+' days';$('total').textContent=data.logs.length;
+ $('days').innerHTML=Array.from({length:100},(_,i)=>`<div class="day ${i<s?'done':''} ${i===s?'current':''}" title="Day ${i+1}"></div>`).join('');
+ $('logs').innerHTML=data.logs.length?[...data.logs].sort((a,b)=>b.at-a.at).slice(0,12).map(x=>`<div class="log"><span>${new Date(x.at).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</span><time>${new Date(x.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</time></div>`).join(''):'<div class="empty">Your first check-in will appear here.</div>';
+}
+function toast(msg){$('toast').textContent=msg;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',2800)}
+$('logBtn').addEventListener('click',()=>{
+ if(data.logs.some(x=>x.day===today()))return;
+ const before=streakFor(data.logs);data.logs.push({day:today(),at:Date.now()});save();render();
+ const after=streakFor(data.logs);toast(after>=100?'100 DAYS. SHUGYŌ COMPLETE.':`Day ${after} complete. Keep going.`);
+});
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+render();
+</script></body></html>
